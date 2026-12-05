@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade — Endless Runner & Space Shooter</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    width:100%; min-height:100%; overflow-x:hidden;
+    background:#05060f;
+    font-family:'Segoe UI','Trebuchet MS',system-ui,sans-serif;
+    color:#fff; user-select:none; -webkit-user-select:none;
+  }
+  /* animated starfield background */
+  #starsBg {
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(ellipse at 20% 30%, rgba(90,120,255,0.12), transparent 50%),
+      radial-gradient(ellipse at 80% 70%, rgba(255,90,220,0.10), transparent 50%),
+      #05060f;
+  }
+  #starsCanvas { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+  main {
+    position:relative; z-index:1;
+    max-width:1100px; margin:0 auto;
+    padding: clamp(28px, 6vw, 70px) clamp(16px, 4vw, 32px) 60px;
+  }
+
+  /* Hero */
+  .hero { text-align:center; margin-bottom: clamp(34px, 6vw, 60px); }
+  .hero .badge {
+    display:inline-block; padding:5px 14px; border-radius:999px;
+    background:rgba(138,180,255,0.12); border:1px solid rgba(138,180,255,0.3);
+    color:#8ab4ff; font-size:0.78rem; font-weight:700; letter-spacing:2px;
+    margin-bottom:18px; text-transform:uppercase;
+  }
+  .hero h1 {
+    font-size: clamp(2.6rem, 9vw, 5rem); font-weight:900; letter-spacing:2px; line-height:1;
+    background: linear-gradient(120deg, #8ab4ff 0%, #ffd34d 45%, #ff5ade 100%);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    text-shadow:0 8px 32px rgba(90,120,255,.3); margin-bottom:14px;
+  }
+  .hero p {
+    font-size: clamp(0.95rem, 3vw, 1.2rem); opacity:0.82;
+    max-width:620px; margin:0 auto; line-height:1.6;
+  }
+
+  /* Game cards */
+  .cards {
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+    gap: clamp(18px, 3vw, 28px); margin-bottom:40px;
+  }
+  .card {
+    position:relative; border-radius:20px; overflow:hidden;
+    background:linear-gradient(180deg, rgba(20,30,60,0.7), rgba(10,14,30,0.85));
+    border:1px solid rgba(138,180,255,0.18);
+    text-decoration:none; color:inherit;
+    transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+    box-shadow:0 10px 30px rgba(0,0,0,.4);
+    display:flex; flex-direction:column;
+  }
+  .card:hover { transform:translateY(-6px); box-shadow:0 18px 44px rgba(0,0,0,.55); }
+  .card.runner:hover { border-color:rgba(255,170,60,0.5); }
+  .card.shooter:hover { border-color:rgba(138,180,255,0.5); }
+  .card .thumb {
+    height: clamp(160px, 28vw, 230px); position:relative; overflow:hidden;
+  }
+  .card .thumb canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .card.runner .thumb { background:linear-gradient(180deg,#4fa8e0,#87ceeb,#cfeefb); }
+  .card.shooter .thumb { background:#02030a; }
+  .card .tag {
+    position:absolute; top:12px; left:12px; z-index:2;
+    padding:4px 10px; border-radius:6px; font-size:0.7rem; font-weight:800;
+    letter-spacing:1px; text-transform:uppercase;
+    backdrop-filter:blur(4px);
+  }
+  .card.runner .tag { background:rgba(255,170,60,0.85); color:#2a1500; }
+  .card.shooter .tag { background:rgba(138,180,255,0.85); color:#0a1230; }
+  .card .body { padding: clamp(18px, 3vw, 24px); flex:1; display:flex; flex-direction:column; }
+  .card h2 {
+    font-size: clamp(1.3rem, 4vw, 1.7rem); font-weight:800; margin-bottom:8px;
+  }
+  .card.runner h2 { color:#ffd34d; }
+  .card.shooter h2 { color:#8ab4ff; }
+  .card .desc { font-size:0.92rem; opacity:0.78; line-height:1.6; margin-bottom:16px; flex:1; }
+  .features { list-style:none; margin-bottom:18px; }
+  .features li {
+    font-size:0.84rem; opacity:0.7; padding-left:20px; position:relative; margin-bottom:6px; line-height:1.4;
+  }
+  .features li::before { content:'▸'; position:absolute; left:0; opacity:0.8; }
+  .card.runner .features li::before { color:#ffd34d; }
+  .card.shooter .features li::before { color:#8ab4ff; }
+  .play-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:12px 22px; border-radius:999px; font-weight:800; font-size:1rem;
+    letter-spacing:1px; text-decoration:none; transition:transform .12s ease;
+    align-self:flex-start;
+  }
+  .play-btn:active { transform:translateY(2px); }
+  .card.runner .play-btn { background:linear-gradient(180deg,#ffe27a,#ffb300); color:#2a1500; box-shadow:0 5px 0 #b87300; }
+  .card.shooter .play-btn { background:linear-gradient(180deg,#8ab4ff,#4a6ad8); color:#0a1230; box-shadow:0 5px 0 #2a3a8a; }
+
+  /* Stats strip */
+  .stats {
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr));
+    gap:16px; margin-bottom:40px;
+  }
+  .stat {
+    text-align:center; padding:18px 12px; border-radius:14px;
+    background:rgba(20,30,60,0.45); border:1px solid rgba(138,180,255,0.15);
+  }
+  .stat .num { font-size: clamp(1.6rem, 5vw, 2.2rem); font-weight:900; color:#ffd34d; }
+  .stat .lbl { font-size:0.78rem; opacity:0.7; letter-spacing:1px; text-transform:uppercase; margin-top:4px; }
+
+  .footer {
+    text-align:center; opacity:0.5; font-size:0.82rem; padding-top:20px;
+    border-top:1px solid rgba(138,180,255,0.12);
+  }
+  .footer b { color:#8ab4ff; }
+</style>
+</head>
+<body>
+<div id="starsBg"></div>
+<canvas id="starsCanvas"></canvas>
+
+<main>
+  <header class="hero">
+    <span class="badge">★ Arcade HTML5 ★</span>
+    <h1>MINI JEUX ARCADE</h1>
+    <p>Deux jeux complets en HTML5 Canvas pur, sans aucune bibliothèque externe. Choisissez votre aventure : courir sans fin à travers 50 niveaux, ou affronter des vagues d'ennemis dans l'espace.</p>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><div class="num">2</div><div class="lbl">Jeux</div></div>
+    <div class="stat"><div class="num">50</div><div class="lbl">Niveaux Runner</div></div>
+    <div class="stat"><div class="num">∞</div><div class="lbl">Vagues Shooter</div></div>
+    <div class="stat"><div class="num">0</div><div class="lbl">Bibliothèque externe</div></div>
+  </section>
+
+  <section class="cards">
+    <a class="card runner" href="endless-runner.html">
+      <div class="thumb">
+        <span class="tag">Plateforme</span>
+        <canvas id="runnerThumb"></canvas>
+      </div>
+      <div class="body">
+        <h2>🏃 Endless Runner</h2>
+        <p class="desc">Courez, sautez et glissez à travers 50 niveaux aux objectifs variés. Difficulté progressive, récompenses débloquables (skins & thèmes) et système d'étoiles.</p>
+        <ul class="features">
+          <li>50 niveaux avec objectifs et récompenses</li>
+          <li>11 skins et 11 thèmes visuels à débloquer</li>
+          <li>Parallaxe, particules et effets sonores</li>
+          <li>Contrôles clavier + tactiles réactifs</li>
+        </ul>
+        <span class="play-btn">▶ JOUER</span>
+      </div>
+    </a>
+
+    <a class="card shooter" href="space-shooter.html">
+      <div class="thumb">
+        <span class="tag">Tir spatial</span>
+        <canvas id="shooterThumb"></canvas>
+      </div>
+      <div class="body">
+        <h2>🚀 Space Shooter</h2>
+        <p class="desc">Pilotez votre vaisseau et survivez à des vagues d'ennemis incessantes. Lasers, explosions, bonus et champ d'étoiles en mouvement pour une action frénétique.</p>
+        <ul class="features">
+          <li>Vagues infinies d'ennemis (5 types)</li>
+          <li>4 bonus : tir triple, rafale, bouclier, vie</li>
+          <li>Explosions de particules & champ d'étoiles</li>
+          <li>Sons laser/explosion (Web Audio API)</li>
+        </ul>
+        <span class="play-btn">▶ JOUER</span>
+      </div>
+    </a>
+  </section>
+
+  <footer class="footer">
+    Fait avec <b>HTML5 Canvas</b> + <b>Web Audio API</b> — zéro dépendance, 100% offline.
+  </footer>
+</main>
+
+<script>
+// ===== Animated portal starfield =====
+(function(){
+  const c = document.getElementById('starsCanvas');
+  const x = c.getContext('2d');
+  let w=0, h=0, dpr=Math.min(window.devicePixelRatio||1,2);
+  const stars=[];
+  function resize(){
+    w=window.innerWidth; h=window.innerHeight;
+    c.width=w*dpr; c.height=h*dpr; c.style.width=w+'px'; c.style.height=h+'px';
+    x.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function buildStars(){
+    stars.length=0;
+    const n = Math.floor((w*h)/9000);
+    for (let i=0;i<n;i++){
+      stars.push({ x:Math.random()*w, y:Math.random()*h, z:Math.random()*1+0.2, s:Math.random()*1.5+0.3 });
+    }
+  }
+  let last=performance.now();
+  function loop(now){
+    let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
+    x.clearRect(0,0,w,h);
+    for (const s of stars){
+      s.y += (18 + s.z*60)*dt;
+      if (s.y>h){ s.y=-2; s.x=Math.random()*w; }
+      x.globalAlpha = 0.35 + s.z*0.55;
+      x.fillStyle = s.z>0.8?'#cfe0ff':'#8ab4ff';
+      x.fillRect(s.x, s.y, s.s, s.s);
+    }
+    x.globalAlpha=1;
+    requestAnimationFrame(loop);
+  }
+  window.addEventListener('resize', ()=>{ resize(); buildStars(); });
+  resize(); buildStars(); requestAnimationFrame((t)=>{ last=t; loop(t); });
+})();
+
+// ===== Runner thumbnail (mini parallax scene) =====
+(function(){
+  const c = document.getElementById('runnerThumb');
+  const x = c.getContext('2d');
+  let w=0,h=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  let t=0;
+  function resize(){
+    const r=c.getBoundingClientRect();
+    w=r.width; h=r.height||180;
+    c.width=w*dpr; c.height=h*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function draw(){
+    t+=0.016;
+    x.clearRect(0,0,w,h);
+    const groundY = h-26;
+    // mountains
+    x.fillStyle='#6b8cb8';
+    x.beginPath(); x.moveTo(0,groundY);
+    for (let i=0;i<8;i++){ const px=i*60-((t*30)%60); x.lineTo(px,groundY); x.lineTo(px+30,groundY-40); x.lineTo(px+60,groundY); }
+    x.lineTo(w,groundY); x.closePath(); x.fill();
+    // hills
+    x.fillStyle='#5fa854';
+    x.beginPath(); x.moveTo(0,groundY);
+    for (let i=0;i<8;i++){ const px=i*50-((t*55)%50); x.lineTo(px,groundY); x.quadraticCurveTo(px+25,groundY-26,px+50,groundY); }
+    x.lineTo(w,groundY); x.closePath(); x.fill();
+    // ground
+    x.fillStyle='#5e3c1a'; x.fillRect(0,groundY,w,h-groundY);
+    x.fillStyle='#7cc66a'; x.fillRect(0,groundY,w,5);
+    // stripes
+    x.fillStyle='rgba(255,255,255,0.08)';
+    for (let i=-1;i<8;i++){ x.fillRect((i*50-((t*200)%50)), groundY+8, 25, 3); }
+    // player
+    const px=w*0.22, py=groundY-30;
+    x.fillStyle='#e8483b'; x.fillRect(px-10,py,20,22);
+    x.fillStyle='#b71d12'; x.fillRect(px-6,py+8,12,8);
+    x.fillStyle='#e8483b'; x.beginPath(); x.arc(px,py-6,8,0,Math.PI*2); x.fill();
+    // coin
+    x.fillStyle='#ffd34d'; x.beginPath(); x.arc(w*0.7, groundY-40, 7, 0, Math.PI*2); x.fill();
+    x.fillStyle='#b87300'; x.font='bold 10px sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+    x.fillText('★', w*0.7, groundY-40);
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', resize); resize(); draw();
+})();
+
+// ===== Shooter thumbnail (mini space scene) =====
+(function(){
+  const c = document.getElementById('shooterThumb');
+  const x = c.getContext('2d');
+  let w=0,h=0,dpr=Math.min(window.devicePixelRatio||1,2);
+  let t=0;
+  const tst=[];
+  function resize(){
+    const r=c.getBoundingClientRect();
+    w=r.width; h=r.height||180;
+    c.width=w*dpr; c.height=h*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+    tst.length=0;
+    for (let i=0;i<40;i++) tst.push({x:Math.random()*w,y:Math.random()*h,z:Math.random()*1+0.2,s:Math.random()*1.3+0.3});
+  }
+  function draw(){
+    t+=0.016;
+    x.fillStyle='#02030a'; x.fillRect(0,0,w,h);
+    // stars
+    for (const s of tst){
+      s.y += (20+s.z*50)*0.016;
+      if (s.y>h){ s.y=0; s.x=Math.random()*w; }
+      x.globalAlpha=0.4+s.z*0.5; x.fillStyle='#8ab4ff';
+      x.fillRect(s.x,s.y,s.s,s.s);
+    }
+    x.globalAlpha=1;
+    // enemy
+    const ex = w*0.6 + Math.sin(t*2)*20, ey = 40 + Math.sin(t*1.5)*8;
+    x.fillStyle='#ff6a6a';
+    x.beginPath(); x.moveTo(ex,ey+12); x.lineTo(ex-12,ey-12); x.lineTo(ex+12,ey-12); x.closePath(); x.fill();
+    // player
+    const px=w*0.4, py=h-30;
+    x.fillStyle='#8ab4ff';
+    x.beginPath();
+    x.moveTo(px,py-14); x.lineTo(px-14,py+12); x.lineTo(px-7,py+6); x.lineTo(px+7,py+6); x.lineTo(px+14,py+12); x.closePath(); x.fill();
+    x.fillStyle='#ffd34d'; x.beginPath(); x.arc(px,py-4,3,0,Math.PI*2); x.fill();
+    // laser
+    x.fillStyle='#8ab4ff'; x.shadowColor='#8ab4ff'; x.shadowBlur=6;
+    const ly = (h-50) - ((t*200)%120);
+    x.fillRect(px-1.5, ly, 3, 14);
+    x.shadowBlur=0;
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', resize); resize(); draw();
+})();
+</script>
+</body>
+</html>
